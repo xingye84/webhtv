@@ -25,7 +25,8 @@
     <string name="keep_add">已加入收藏</string>
     <string name="keep_del">已取消收藏</string>
     <string name="exit_confirm_title">確定退出應用？</string>
-    <string name="exit_confirm_message">目前頁面將關閉；如果正在播放，會繼續留在後台。</string>
+    <string name="exit_confirm_message">確認後將關閉應用程式並返回電視主畫面。</string>
+    <string name="exit_confirm_background_message">目前正在播放，確認後會繼續在背景播放。</string>
     <string name="exit_confirm_positive">確認退出</string>
 
     <!-- Play -->

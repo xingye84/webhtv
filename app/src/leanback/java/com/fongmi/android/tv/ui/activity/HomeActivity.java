@@ -50,6 +50,7 @@ import com.fongmi.android.tv.player.Source;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.DLNARendererService;
 import com.fongmi.android.tv.service.PlaybackService;
+import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.adapter.BaseDiffCallback;
 import com.fongmi.android.tv.ui.adapter.TypeAdapter;
@@ -785,12 +786,26 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void exitHome() {
-        ExitConfirmDialog.create(this::confirmExitHome).show(this);
+        boolean keepPlaying = shouldKeepPlayingInBackground(Server.get().getService());
+        ExitConfirmDialog.create(keepPlaying, () -> confirmExitHome(keepPlaying)).show(this);
     }
 
-    private void confirmExitHome() {
-        if (PlaybackService.isRunning()) Util.moveToBackground(this);
-        else super.onBackInvoked();
+    private boolean shouldKeepPlayingInBackground(PlaybackService service) {
+        return PlayerSetting.isBackgroundOn() && PlaybackService.isRunning() && service != null
+                && !service.player().isReleased() && service.player().isPlaying();
+    }
+
+    private void confirmExitHome(boolean keepPlaying) {
+        PlaybackService service = Server.get().getService();
+        if (keepPlaying && shouldKeepPlayingInBackground(service)) {
+            Util.moveToBackground(this);
+            return;
+        }
+        if (service != null && PlaybackService.isRunning()) {
+            if (service.hasExternalClient()) service.suspend();
+            else service.shutdown();
+        }
+        super.onBackInvoked();
     }
 
     @Override

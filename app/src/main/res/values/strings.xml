@@ -26,7 +26,8 @@
     <string name="keep_add">Added</string>
     <string name="keep_del">Removed</string>
     <string name="exit_confirm_title">Exit app?</string>
-    <string name="exit_confirm_message">The current page will close. Background playback will continue if it is running.</string>
+    <string name="exit_confirm_message">Confirm to close the app and return to the TV home screen.</string>
+    <string name="exit_confirm_background_message">Playback is active and will continue in the background.</string>
     <string name="exit_confirm_positive">Exit</string>
 
     <!-- Play -->

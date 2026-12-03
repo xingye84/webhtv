@@ -55,8 +55,7 @@
                 android:lineSpacingExtra="4dp"
                 android:text="@string/exit_confirm_message"
                 android:textColor="#5F6368"
-                android:textSize="14sp"
-                tools:text="当前页面将关闭；如果正在播放，会继续留在后台。" />
+                android:textSize="14sp" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 

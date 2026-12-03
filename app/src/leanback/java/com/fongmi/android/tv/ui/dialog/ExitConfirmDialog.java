@@ -15,15 +15,21 @@ import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogExitConfirmBinding;
 import com.fongmi.android.tv.utils.ResUtil;
 
 public final class ExitConfirmDialog extends DialogFragment {
 
+    private static final String KEEP_PLAYING = "keep_playing";
+
     private Runnable onConfirm;
 
-    public static ExitConfirmDialog create(Runnable onConfirm) {
+    public static ExitConfirmDialog create(boolean keepPlaying, Runnable onConfirm) {
         ExitConfirmDialog dialog = new ExitConfirmDialog();
+        Bundle args = new Bundle();
+        args.putBoolean(KEEP_PLAYING, keepPlaying);
+        dialog.setArguments(args);
         dialog.onConfirm = onConfirm;
         return dialog;
     }
@@ -39,6 +45,8 @@ public final class ExitConfirmDialog extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         DialogExitConfirmBinding binding = DialogExitConfirmBinding.inflate(LayoutInflater.from(requireContext()));
+        Bundle args = getArguments();
+        if (args != null && args.getBoolean(KEEP_PLAYING)) binding.message.setText(R.string.exit_confirm_background_message);
         Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(binding.getRoot());
