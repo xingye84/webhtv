@@ -1183,7 +1183,9 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     private void getPlayer(Flag flag, Episode episode) {
         player().setDanmakuScope(getHistoryKey(), flag.getFlag(), episode.getName());
-        player().setDanmakuEnabled(DanmakuSetting.isLoad() && DanmakuSetting.isSeriesDanmakuEnabled(getHistoryKey()));
+        boolean seriesDanmakuEnabled = DanmakuSetting.isSeriesDanmakuEnabled(getHistoryKey());
+        DanmakuSetting.putShow(seriesDanmakuEnabled);
+        player().setDanmakuEnabled(DanmakuSetting.isLoad() && seriesDanmakuEnabled);
         mBinding.widget.title.setText(getString(R.string.detail_title, mBinding.name.getText(), episode.getName()));
         playerStartTime = System.currentTimeMillis();
         beginPlayHealth();

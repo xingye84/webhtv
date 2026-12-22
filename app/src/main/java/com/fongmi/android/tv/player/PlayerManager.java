@@ -999,6 +999,7 @@ public class PlayerManager implements ParseCallback {
     public void setDanmakuSeriesEnabled(boolean enabled) {
         DanmakuSetting.setSeriesDanmakuEnabled(danmakuSeriesKey, enabled);
         if (enabled) DanmakuSetting.putLoad(true);
+        else DanmakuSetting.putShow(false);
         setDanmakuEnabled(enabled && DanmakuSetting.isLoad());
     }
 
