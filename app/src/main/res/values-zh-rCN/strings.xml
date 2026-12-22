@@ -110,6 +110,8 @@
     <string name="danmaku_duration">滚动时间</string>
     <string name="danmaku_fixed_duration">固定显示时间</string>
     <string name="danmaku_time_offset">时间偏移</string>
+    <string name="danmaku_apply_series_offset">应用到本剧所有集</string>
+    <string name="danmaku_series_visibility">本剧弹幕</string>
     <string name="danmaku_max_on_screen">最多同时显示</string>
     <string name="danmaku_scroll_area_ratio">滚动区域</string>
     <string name="danmaku_max_scroll_lines">最大滚动行数</string>

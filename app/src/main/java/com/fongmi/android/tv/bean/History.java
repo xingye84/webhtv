@@ -17,6 +17,7 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.impl.Diffable;
 import com.fongmi.android.tv.playback.PlaybackProgressWriter;
+import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 
@@ -134,7 +135,10 @@ public class History implements Diffable<History> {
     }
 
     public static void delete(int cid) {
-        AppDatabase.get().getHistoryDao().delete(cid);
+        List<History> histories = AppDatabase.get().getHistoryDao().findAll(cid);
+        if (AppDatabase.get().getHistoryDao().delete(cid) > 0) {
+            for (History history : histories) DanmakuSetting.clearSeriesSettings(history.getKey());
+        }
     }
 
     public static void deleteAndSync(int cid) {
@@ -408,7 +412,7 @@ public class History implements Diffable<History> {
     }
 
     public History delete() {
-        AppDatabase.get().getHistoryDao().delete(VodConfig.getCid(), getKey());
+        if (AppDatabase.get().getHistoryDao().delete(VodConfig.getCid(), getKey()) > 0) DanmakuSetting.clearSeriesSettings(getKey());
         AppDatabase.get().getTrackDao().delete(getKey());
         return this;
     }

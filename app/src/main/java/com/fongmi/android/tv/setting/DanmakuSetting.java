@@ -9,7 +9,20 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Prefers;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
 public class DanmakuSetting {
+
+    private static final String SCOPED_OFFSETS = "danmaku_scoped_offsets";
+    private static final String CLOSED_SERIES = "danmaku_closed_series";
+    private static final String OFFSET_MIGRATION = "danmaku_offset_scope_version";
+    private static final Object SCOPED_SETTINGS_LOCK = new Object();
 
     public static boolean isLoad() {
         return Prefers.getBoolean("danmaku_load");
@@ -149,11 +162,146 @@ public class DanmakuSetting {
     }
 
     public static long getTimeOffsetMs() {
-        return Prefers.getLong("danmaku_time_offset", 0L);
+        return 0L;
     }
 
     public static void putTimeOffsetMs(long value) {
-        Prefers.put("danmaku_time_offset", value);
+        Prefers.remove("danmaku_time_offset");
+    }
+
+    public static long getTimeOffsetMs(String seriesKey, String flag, String episodeName) {
+        ensureOffsetMigration();
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            JSONObject offsets = readObject(SCOPED_OFFSETS);
+            String seriesOffsetKey = seriesOffsetKey(seriesKey);
+            if (offsets.has(seriesOffsetKey)) return offsets.optLong(seriesOffsetKey, 0L);
+            return offsets.optLong(episodeOffsetKey(seriesKey, flag, episodeName), 0L);
+        }
+    }
+
+    public static boolean hasSeriesTimeOffset(String seriesKey) {
+        ensureOffsetMigration();
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            return readObject(SCOPED_OFFSETS).has(seriesOffsetKey(seriesKey));
+        }
+    }
+
+    public static void putEpisodeTimeOffsetMs(String seriesKey, String flag, String episodeName, long value) {
+        ensureOffsetMigration();
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            JSONObject offsets = readObject(SCOPED_OFFSETS);
+            String key = episodeOffsetKey(seriesKey, flag, episodeName);
+            if (value == 0L) offsets.remove(key);
+            else putLong(offsets, key, value);
+            writeObject(SCOPED_OFFSETS, offsets);
+        }
+    }
+
+    public static void putSeriesTimeOffsetMs(String seriesKey, long value) {
+        ensureOffsetMigration();
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            JSONObject offsets = readObject(SCOPED_OFFSETS);
+            if (value == 0L) {
+                clearSeriesOffsets(offsets, seriesKey);
+            } else {
+                putLong(offsets, seriesOffsetKey(seriesKey), value);
+            }
+            writeObject(SCOPED_OFFSETS, offsets);
+        }
+    }
+
+    public static void clearSeriesTimeOffset(String seriesKey) {
+        ensureOffsetMigration();
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            JSONObject offsets = readObject(SCOPED_OFFSETS);
+            offsets.remove(seriesOffsetKey(seriesKey));
+            writeObject(SCOPED_OFFSETS, offsets);
+        }
+    }
+
+    public static boolean isSeriesDanmakuEnabled(String seriesKey) {
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            return !readObject(CLOSED_SERIES).has(seriesKeyKey(seriesKey));
+        }
+    }
+
+    public static void setSeriesDanmakuEnabled(String seriesKey, boolean enabled) {
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            JSONObject closed = readObject(CLOSED_SERIES);
+            if (enabled) closed.remove(seriesKeyKey(seriesKey));
+            else putLong(closed, seriesKeyKey(seriesKey), 1L);
+            writeObject(CLOSED_SERIES, closed);
+        }
+    }
+
+    public static void clearSeriesSettings(String seriesKey) {
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            JSONObject offsets = readObject(SCOPED_OFFSETS);
+            clearSeriesOffsets(offsets, seriesKey);
+            writeObject(SCOPED_OFFSETS, offsets);
+            JSONObject closed = readObject(CLOSED_SERIES);
+            closed.remove(seriesKeyKey(seriesKey));
+            writeObject(CLOSED_SERIES, closed);
+        }
+    }
+
+    private static void ensureOffsetMigration() {
+        synchronized (SCOPED_SETTINGS_LOCK) {
+            if (Prefers.getInt(OFFSET_MIGRATION, 0) != 0) return;
+            Prefers.remove("danmaku_time_offset");
+            Prefers.put(OFFSET_MIGRATION, 1);
+        }
+    }
+
+    private static JSONObject readObject(String key) {
+        try {
+            return new JSONObject(Prefers.getString(key, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    private static void writeObject(String key, JSONObject value) {
+        Prefers.put(key, value.toString());
+    }
+
+    private static void putLong(JSONObject object, String key, long value) {
+        try {
+            object.put(key, value);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private static String seriesOffsetKey(String seriesKey) {
+        return "s:" + encode(seriesKey);
+    }
+
+    private static String episodeOffsetPrefix(String seriesKey) {
+        return "e:" + encode(seriesKey) + ":";
+    }
+
+    private static String episodeOffsetKey(String seriesKey, String flag, String episodeName) {
+        return episodeOffsetPrefix(seriesKey) + encode(flag) + ":" + encode(episodeName);
+    }
+
+    private static String seriesKeyKey(String seriesKey) {
+        return "s:" + encode(seriesKey);
+    }
+
+    private static String encode(String value) {
+        return android.util.Base64.encodeToString((value == null ? "" : value).getBytes(StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+    }
+
+    private static void clearSeriesOffsets(JSONObject offsets, String seriesKey) {
+        String seriesOffsetKey = seriesOffsetKey(seriesKey);
+        String episodePrefix = episodeOffsetPrefix(seriesKey);
+        List<String> removals = new ArrayList<>();
+        Iterator<String> keys = offsets.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            if (key.equals(seriesOffsetKey) || key.startsWith(episodePrefix)) removals.add(key);
+        }
+        for (String key : removals) offsets.remove(key);
     }
 
     public static int getMaxOnScreen() {
@@ -347,6 +495,14 @@ public class DanmakuSetting {
         putTimeOffsetMs(config.timeOffsetMs);
     }
 
+    public static void resetTiming(String seriesKey, String flag, String episodeName, boolean seriesWide) {
+        DanmakuConfig config = DanmakuConfig.DEFAULT;
+        putDurationMs(config.durationMs);
+        putFixedDurationMs(config.fixedDurationMs);
+        if (seriesWide) putSeriesTimeOffsetMs(seriesKey, 0L);
+        else putEpisodeTimeOffsetMs(seriesKey, flag, episodeName, 0L);
+    }
+
     public static void resetDensity() {
         putMaxOnScreen(getDefaultMaxOnScreen());
         putScrollAreaRatio(getDefaultScrollAreaRatio());
@@ -366,6 +522,14 @@ public class DanmakuSetting {
     }
 
     public static DanmakuConfig getConfig() {
+        return getConfig(0L);
+    }
+
+    public static DanmakuConfig getConfig(String seriesKey, String flag, String episodeName) {
+        return getConfig(getTimeOffsetMs(seriesKey, flag, episodeName));
+    }
+
+    private static DanmakuConfig getConfig(long timeOffsetMs) {
         return new DanmakuConfig.Builder()
                 .setTextScale(getTextScale())
                 .setTransparency(getTransparency())
@@ -379,7 +543,7 @@ public class DanmakuSetting {
                 .setColorMode(getColorMode())
                 .setDurationMs(getDurationMs())
                 .setFixedDurationMs(getFixedDurationMs())
-                .setTimeOffsetMs(getTimeOffsetMs())
+                .setTimeOffsetMs(timeOffsetMs)
                 .setMaxOnScreen(getMaxOnScreen())
                 .setScrollAreaRatio(getScrollAreaRatio())
                 .setScrollGapRatio(getScrollGapRatio())

@@ -13,7 +13,9 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
+import androidx.media3.common.MediaMetadata;
 
+import com.fongmi.android.tv.api.DanmakuApi;
 import com.fongmi.android.tv.bean.Danmaku;
 import com.fongmi.android.tv.databinding.DialogDanmakuBinding;
 import com.fongmi.android.tv.player.PlayerManager;
@@ -66,8 +68,9 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
         binding.recycler.post(() -> binding.recycler.scrollToPosition(adapter.getSelected()));
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
         binding.search.setVisibility(player.getMetadata() == null || !DanmakuSetting.hasValidApiUrl() ? View.GONE : View.VISIBLE);
-        binding.load.setChecked(DanmakuSetting.isLoad());
-        updateLoadUi(DanmakuSetting.isLoad());
+        boolean enabled = Util.isLeanback() ? DanmakuSetting.isLoad() && player.isDanmakuSeriesEnabled() : DanmakuSetting.isLoad();
+        binding.load.setChecked(enabled);
+        updateLoadUi(enabled);
     }
 
     @Override
@@ -79,10 +82,25 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
     }
 
     private void onLoadChanged(boolean enabled) {
+        if (Util.isLeanback()) {
+            boolean wasLoading = DanmakuSetting.isLoad();
+            player.setDanmakuSeriesEnabled(enabled);
+            if (enabled && !wasLoading) searchCurrentDanmaku();
+            updateLoadUi(enabled);
+            return;
+        }
         DanmakuSetting.putLoad(enabled);
         DanmakuSetting.putShow(enabled);
         player.setDanmakuEnabled(enabled);
         updateLoadUi(enabled);
+    }
+
+    private void searchCurrentDanmaku() {
+        MediaMetadata metadata = player.getMetadata();
+        if (metadata == null || !DanmakuApi.canAutoSearch(player.getDanmakus())) return;
+        String name = metadata.title == null ? "" : metadata.title.toString();
+        String episode = metadata.artist == null ? "" : metadata.artist.toString();
+        DanmakuApi.search(name, episode, player::setDanmaku);
     }
 
     private void updateLoadUi(boolean enabled) {

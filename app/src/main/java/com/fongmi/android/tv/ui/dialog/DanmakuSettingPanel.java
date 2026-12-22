@@ -27,6 +27,7 @@ final class DanmakuSettingPanel {
 
     private final DialogDanmakuSettingBinding binding;
     private final PlayerManager player;
+    private boolean seriesWideOffset;
     private int currentTab;
 
     DanmakuSettingPanel(DialogDanmakuSettingBinding binding, PlayerManager player) {
@@ -65,7 +66,21 @@ final class DanmakuSettingPanel {
 
     private void bindTiming() {
         var timing = binding.timing;
-        setupMs(timing.timeOffsetSlider, timing.timeOffsetValue, DanmakuSetting.getTimeOffsetMs(), DanmakuSetting::putTimeOffsetMs);
+        seriesWideOffset = player != null && player.hasDanmakuSeriesTimeOffset();
+        timing.applySeriesOffset.setOnCheckedChangeListener(null);
+        timing.applySeriesOffset.setChecked(seriesWideOffset);
+        setupMs(timing.timeOffsetSlider, timing.timeOffsetValue, player == null ? 0L : player.getDanmakuTimeOffsetMs(), value -> {
+            if (player != null) player.setDanmakuTimeOffsetMs(value, seriesWideOffset);
+        });
+        timing.applySeriesOffset.setOnCheckedChangeListener((button, checked) -> {
+            if (player == null) return;
+            seriesWideOffset = checked;
+            player.setDanmakuSeriesOffsetEnabled(checked);
+            long value = player.getDanmakuTimeOffsetMs();
+            timing.timeOffsetSlider.setValue(Math.max(timing.timeOffsetSlider.getValueFrom(), Math.min(timing.timeOffsetSlider.getValueTo(), value)));
+            timing.timeOffsetValue.setText(String.format(Locale.getDefault(), "%.1fs", value / 1000f));
+            applyConfig();
+        });
         setupMs(timing.durationSlider, timing.durationValue, DanmakuSetting.getDurationMs(), DanmakuSetting::putDurationMs);
         setupMs(timing.fixedDurationSlider, timing.fixedDurationValue, DanmakuSetting.getFixedDurationMs(), DanmakuSetting::putFixedDurationMs);
     }
@@ -133,7 +148,8 @@ final class DanmakuSettingPanel {
                 applyConfig();
                 break;
             case 1:
-                DanmakuSetting.resetTiming();
+                if (player != null) player.resetDanmakuTiming(seriesWideOffset);
+                else DanmakuSetting.resetTiming();
                 bindTiming();
                 applyConfig();
                 break;
@@ -175,7 +191,7 @@ final class DanmakuSettingPanel {
     }
 
     private void applyConfig() {
-        if (player != null) player.setDanmakuConfig(DanmakuSetting.getConfig());
+        if (player != null) player.setDanmakuConfig(player.getDanmakuConfig());
     }
 
     private int styleChipForMode(int mode) {

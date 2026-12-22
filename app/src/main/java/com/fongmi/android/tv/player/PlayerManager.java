@@ -203,6 +203,10 @@ public class PlayerManager implements ParseCallback {
     private Player player;
     private String currentDanmakuUrl;
     private String currentDanmakuKey;
+    private String danmakuSeriesKey = "";
+    private String danmakuEpisodeFlag = "";
+    private String danmakuEpisodeName = "";
+    private boolean danmakuEnabled;
     private String loadingDanmakuKey;
     private String lastLoggedRouteTraceId = PlaybackTrace.NONE;
     private IjkTimelinePublicationKey lastIjkTimelinePublicationKey;
@@ -920,8 +924,9 @@ public class PlayerManager implements ParseCallback {
     private void configureDanmakuController(DanmakuController controller) {
         if (controller == null) return;
         controller.setOkHttpClient(OkHttp.player());
-        controller.setConfig(DanmakuSetting.getConfig());
-        controller.setEnabled(DanmakuSetting.isShow());
+        controller.setConfig(getDanmakuConfig());
+        danmakuEnabled = DanmakuSetting.isShow();
+        controller.setEnabled(danmakuEnabled);
         controller.setListener(new DanmakuController.Listener() {
             @Override
             public void onLoadCompleted(Uri uri, int count) {
@@ -951,12 +956,62 @@ public class PlayerManager implements ParseCallback {
         if (danmakuController != null) danmakuController.setConfig(config);
     }
 
+    public void setDanmakuScope(String seriesKey, String episodeFlag, String episodeName) {
+        danmakuSeriesKey = seriesKey == null ? "" : seriesKey;
+        danmakuEpisodeFlag = episodeFlag == null ? "" : episodeFlag;
+        danmakuEpisodeName = episodeName == null ? "" : episodeName;
+        setDanmakuConfig(getDanmakuConfig());
+    }
+
+    public DanmakuConfig getDanmakuConfig() {
+        return DanmakuSetting.getConfig(danmakuSeriesKey, danmakuEpisodeFlag, danmakuEpisodeName);
+    }
+
+    public long getDanmakuTimeOffsetMs() {
+        return DanmakuSetting.getTimeOffsetMs(danmakuSeriesKey, danmakuEpisodeFlag, danmakuEpisodeName);
+    }
+
+    public boolean hasDanmakuSeriesTimeOffset() {
+        return DanmakuSetting.hasSeriesTimeOffset(danmakuSeriesKey);
+    }
+
+    public void setDanmakuTimeOffsetMs(long value, boolean seriesWide) {
+        if (seriesWide) DanmakuSetting.putSeriesTimeOffsetMs(danmakuSeriesKey, value);
+        else DanmakuSetting.putEpisodeTimeOffsetMs(danmakuSeriesKey, danmakuEpisodeFlag, danmakuEpisodeName, value);
+        setDanmakuConfig(getDanmakuConfig());
+    }
+
+    public void setDanmakuSeriesOffsetEnabled(boolean enabled) {
+        if (enabled) DanmakuSetting.putSeriesTimeOffsetMs(danmakuSeriesKey, getDanmakuTimeOffsetMs());
+        else DanmakuSetting.clearSeriesTimeOffset(danmakuSeriesKey);
+        setDanmakuConfig(getDanmakuConfig());
+    }
+
+    public void resetDanmakuTiming(boolean seriesWide) {
+        DanmakuSetting.resetTiming(danmakuSeriesKey, danmakuEpisodeFlag, danmakuEpisodeName, seriesWide);
+        setDanmakuConfig(getDanmakuConfig());
+    }
+
+    public boolean isDanmakuSeriesEnabled() {
+        return DanmakuSetting.isSeriesDanmakuEnabled(danmakuSeriesKey);
+    }
+
+    public void setDanmakuSeriesEnabled(boolean enabled) {
+        DanmakuSetting.setSeriesDanmakuEnabled(danmakuSeriesKey, enabled);
+        if (enabled) DanmakuSetting.putLoad(true);
+        setDanmakuEnabled(enabled && DanmakuSetting.isLoad());
+    }
+
     public void setDanmakuEnabled(boolean enabled) {
+        boolean wasEnabled = danmakuEnabled;
+        danmakuEnabled = enabled;
         if (danmakuController != null) danmakuController.setEnabled(enabled);
         if (!enabled) {
             stopLiveDanmakuSession("hidden");
         } else if (danmakuForeground && DanmakuUrlPolicy.classify(currentDanmakuUrl).isLive()) {
             connectLiveDanmakuSession(currentDanmakuUrl);
+        } else if (!wasEnabled && danmakuController != null && TextUtils.isEmpty(currentDanmakuUrl) && spec != null) {
+            setDanmakus(spec.getDanmakus());
         }
     }
 
