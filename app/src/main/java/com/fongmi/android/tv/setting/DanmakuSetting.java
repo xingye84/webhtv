@@ -23,8 +23,8 @@ public class DanmakuSetting {
     private static final String CLOSED_SERIES = "danmaku_closed_series";
     private static final String SCOPED_USAGE = "danmaku_scoped_usage";
     private static final String OFFSET_MIGRATION = "danmaku_offset_scope_version";
-    private static final int MAX_OFFSET_RECORDS = 1000;
-    private static final int MAX_CLOSED_SERIES = 1000;
+    private static final int MAX_OFFSET_RECORDS = 100;
+    private static final int MAX_CLOSED_SERIES = 100;
     private static final Object SCOPED_SETTINGS_LOCK = new Object();
 
     public static boolean isLoad() {
