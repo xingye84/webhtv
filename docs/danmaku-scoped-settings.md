@@ -9,10 +9,12 @@
 - Evidence: inspected worktree at `18db80861e46b492bb2c71bed145183137bf632d`; local playback/load flow inspected; Android storage guidance read on 2026-12-22; `:app:compileLeanbackArm64_v8aDebugJavaWithJavac` and `:app:compileMobileArm64_v8aDebugJavaWithJavac` passed with `ANDROID_HOME=/home/parallels/Android/Sdk`.
 - Code commit: `acff3d38cff817cb4b6536a22faf37eba94905ae`.
 - Recovery tag: `recovery/danmaku-scoped-settings/20261222155612-acff3d38cff8`.
+- Cap commit, amended to the 100-record limits: `0add83f29aba44ac4b1a441fe3afb72d598e6dfe`.
+- Cap recovery tag: `recovery/danmaku-scoped-settings/20261222161838-0add83f29aba`.
 - Follow-up: cap offset records and closed-series exceptions at 100 each, evicting the oldest modified record when a category exceeds its cap. The cap adjustment is folded into the preceding cap commit. Both leanback and mobile arm64 debug Java compilation passed after this change.
 - Unverified: live UI behavior on a TV or phone; Android build still prints the repository's stale `sdk.dir` warning because `local.properties` points to a different machine.
 - Rollback: revert the task commit to `18db80861e46b492bb2c71bed145183137bf632d`.
-- Next action: finish the cap adjustment commit and recovery tag.
+- Next action: commit this recovery record.
 
 ## Decision review
 
